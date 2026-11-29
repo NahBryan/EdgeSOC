@@ -1,0 +1,214 @@
+{
+  "name": "edgesoc-vscode",
+  "displayName": "EdgeSOC Security Assistant",
+  "description": "Multi-agent, human-approved security review for SME developers and SOC analysts.",
+  "version": "0.1.0",
+  "publisher": "edgesoc-group1",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "edgesoc.setApiKey",
+        "title": "EdgeSOC: Set API Key",
+        "icon": "$(key)"
+      },
+      {
+        "command": "edgesoc.openDashboard",
+        "title": "EdgeSOC: Open Dashboard",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "edgesoc.signOut",
+        "title": "EdgeSOC: Remove API Key"
+      },
+      {
+        "command": "edgesoc.scanWorkspace",
+        "title": "EdgeSOC: Scan Workspace",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "edgesoc.reviewFix",
+        "title": "EdgeSOC: Review Proposed Fix",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "edgesoc.approveFix",
+        "title": "EdgeSOC: Approve Fix",
+        "icon": "$(check)"
+      },
+      {
+        "command": "edgesoc.rejectFix",
+        "title": "EdgeSOC: Reject Fix",
+        "icon": "$(close)"
+      },
+      {
+        "command": "edgesoc.refreshIncidents",
+        "title": "EdgeSOC: Refresh Incidents",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "edgesoc.approvePlaybook",
+        "title": "EdgeSOC: Approve Response Playbook",
+        "icon": "$(check)"
+      },
+      {
+        "command": "edgesoc.rejectPlaybook",
+        "title": "EdgeSOC: Reject Response Playbook",
+        "icon": "$(close)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "edgesoc",
+          "title": "EdgeSOC",
+          "icon": "media/shield.svg"
+        }
+      ]
+    },
+    "views": {
+      "edgesoc": [
+        {
+          "id": "edgesoc.findings",
+          "name": "Findings"
+        },
+        {
+          "id": "edgesoc.incidents",
+          "name": "Incidents"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "edgesoc.findings",
+        "contents": "Scan this workspace with Semgrep, Gitleaks, OSV-Scanner and Checkov, then let EdgeSOC's agents explain the results.\n\nFirst create an API key in the EdgeSOC dashboard.\n[Open Dashboard](command:edgesoc.openDashboard)\n[Set API Key](command:edgesoc.setApiKey)\n[Scan Workspace](command:edgesoc.scanWorkspace)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "edgesoc.scanWorkspace",
+          "when": "view == edgesoc.findings",
+          "group": "navigation"
+        },
+        {
+          "command": "edgesoc.refreshIncidents",
+          "when": "view == edgesoc.incidents",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "edgesoc.reviewFix",
+          "when": "view == edgesoc.findings && viewItem == finding.fixable",
+          "group": "inline"
+        },
+        {
+          "command": "edgesoc.approveFix",
+          "when": "view == edgesoc.findings && viewItem == finding.fixable",
+          "group": "inline"
+        },
+        {
+          "command": "edgesoc.rejectFix",
+          "when": "view == edgesoc.findings && viewItem == finding.fixable || view == edgesoc.findings && viewItem == finding.analysed",
+          "group": "inline"
+        },
+        {
+          "command": "edgesoc.approvePlaybook",
+          "when": "view == edgesoc.incidents && viewItem == incident.open",
+          "group": "inline"
+        },
+        {
+          "command": "edgesoc.rejectPlaybook",
+          "when": "view == edgesoc.incidents && viewItem == incident.open",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "edgesoc.reviewFix",
+          "when": "false"
+        },
+        {
+          "command": "edgesoc.approveFix",
+          "when": "false"
+        },
+        {
+          "command": "edgesoc.rejectFix",
+          "when": "false"
+        },
+        {
+          "command": "edgesoc.approvePlaybook",
+          "when": "false"
+        },
+        {
+          "command": "edgesoc.rejectPlaybook",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "EdgeSOC",
+      "properties": {
+        "edgesoc.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8787",
+          "description": "EdgeSOC API (Worker) address, e.g. https://edgesoc-api.<subdomain>.workers.dev"
+        },
+        "edgesoc.scanners": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "semgrep",
+              "gitleaks",
+              "osv",
+              "checkov"
+            ]
+          },
+          "default": [
+            "semgrep",
+            "gitleaks",
+            "osv",
+            "checkov"
+          ],
+          "description": "Local scanners to run. Missing scanners are skipped with a warning."
+        },
+        "edgesoc.devUser": {
+          "type": "string",
+          "default": "",
+          "description": "Local development only: connect as this email to a Worker running with DEV_AUTH_BYPASS=true (no API key needed)."
+        },
+        "edgesoc.dashboardUrl": {
+          "type": "string",
+          "default": "",
+          "description": "EdgeSOC dashboard address (where you create API keys), e.g. https://edgesoc-dashboard.pages.dev"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.js --sourcemap",
+    "watch": "npm run build -- --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "package": "npm run build && vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}

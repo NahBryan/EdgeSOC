@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Pages project for the EdgeSOC dashboard. Protect its domain with a Zero Trust Access
+  // application; Access handles sign-in and the redirect back here.
+  "name": "edgesoc-dashboard",
+  "pages_build_output_dir": "dist",
+  "compatibility_date": "2026-11-01",
+  // Pages Functions reach the API Worker through a service binding (no public CORS surface).
+  "services": [{ "binding": "API", "service": "edgesoc-api" }]
+}

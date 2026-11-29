@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /worker
+    schedule: { interval: weekly }
+    groups:
+      worker-deps: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /extension
+    schedule: { interval: weekly }
+    groups:
+      extension-deps: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule: { interval: weekly }
+    groups:
+      dashboard-deps: { patterns: ["*"] }

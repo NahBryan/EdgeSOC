@@ -1,0 +1,115 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC: catch newly published vulnerabilities
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          semgrep scan --error --metrics off
+          --config p/default --config p/typescript --config p/secrets
+          --exclude node_modules --exclude dist
+
+  gitleaks:
+    name: Secret scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan full history, not just the last commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }} # only needed for GitHub organizations
+
+  trivy:
+    name: Dependency + misconfig scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          docker run --rm -v "$PWD:/src" aquasec/trivy:latest fs
+          --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1
+          --skip-dirs /src/worker/node_modules --skip-dirs /src/extension/node_modules
+          /src
+
+  checkov:
+    name: IaC security (Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          docker run --rm -v "$PWD:/src" bridgecrew/checkov:latest
+          -d /src --quiet --compact --skip-path node_modules
+
+  policy:
+    name: Policy as code (Open Policy Agent)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: open-policy-agent/setup-opa@v2
+        with:
+          version: latest
+      - name: Policy unit tests
+        run: opa test policy/ -v
+      - name: Check wrangler.jsonc against policy
+        run: |
+          # wrangler.jsonc only uses full-line // comments
+          node -e 'const s=require("fs").readFileSync("worker/wrangler.jsonc","utf8");process.stdout.write(JSON.stringify(JSON.parse(s.split("\n").filter(l=>!/^\s*\/\//.test(l)).join("\n"))))' > wrangler.json
+          opa eval --fail-defined --format pretty -d policy/wrangler.rego -i wrangler.json 'data.edgesoc.wrangler.deny[msg]'
+
+  promptfoo:
+    name: AI security tests (PromptFoo)
+    # Calls the paid Claude API (~$0.10 per run), so not on every pull request.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::notice::ANTHROPIC_API_KEY secret not set; skipping PromptFoo."
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: npm ci
+      - if: env.ANTHROPIC_API_KEY != ''
+        run: npx --yes promptfoo@latest eval -c promptfoo/promptfooconfig.yaml --no-cache -o promptfoo-results.json
+      - if: always() && env.ANTHROPIC_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: promptfoo-results
+          path: worker/promptfoo-results.json
+
+  notify:
+    name: Slack alert on failure
+    needs: [semgrep, gitleaks, trivy, checkov, policy, promptfoo]
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+    steps:
+      - if: env.SLACK_WEBHOOK_URL != ''
+        run: |
+          curl -sS -X POST -H 'content-type: application/json' "$SLACK_WEBHOOK_URL" \
+            -d "{\"text\":\":warning: EdgeSOC security checks failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}"

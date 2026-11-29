@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "worker",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--prefix", "worker", "wrangler", "dev", "--cwd", "worker", "--port", "8791"],
+      "port": 8791
+    },
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "dashboard", "run", "dev", "--", "--port", "5179", "--strictPort"],
+      "env": { "VITE_WORKER_URL": "http://127.0.0.1:8791", "VITE_DEV_USER": "admin@example.com" },
+      "port": 5179
+    }
+  ]
+}

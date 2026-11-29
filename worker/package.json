@@ -1,0 +1,25 @@
+{
+  "name": "edgesoc-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply edgesoc --local",
+    "types": "wrangler types --env-file .dev.vars.example --strict-vars=false",
+    "types:check": "wrangler types --env-file .dev.vars.example --strict-vars=false --check"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "agents": "^0.34.1",
+    "jose": "^6.2.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.169.0"
+  }
+}

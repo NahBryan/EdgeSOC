@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "edgesoc-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Workers Logs + Analytics
+  "observability": { "enabled": true },
+
+  // Workers AI (embeddings + fallback summaries)
+  "ai": { "binding": "AI" },
+
+  // Vectorize knowledge base (CWE / OWASP / ATT&CK / approved fixes)
+  // Create with: npx wrangler vectorize create edgesoc-knowledge --dimensions=768 --metric=cosine
+  "vectorize": [{ "binding": "KNOWLEDGE", "index_name": "edgesoc-knowledge" }],
+
+  // D1: users, scans, findings, approvals, incidents, audit chain
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "edgesoc",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // R2: SARIF uploads, evidence bundles, reports
+  "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "edgesoc-evidence" }],
+
+  // Durable Objects: Agents SDK agent + live incident room
+  "durable_objects": {
+    "bindings": [
+      { "name": "CODE_AGENT", "class_name": "CodeSecurityAgent" },
+      { "name": "INCIDENT_ROOM", "class_name": "IncidentRoom" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CodeSecurityAgent", "IncidentRoom"] }],
+
+  // Cloudflare Rate Limiting binding (per signed-in user)
+  "ratelimits": [
+    { "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
+  ],
+
+  "vars": {
+    "CF_ACCOUNT_ID": "replace-with-account-id",
+    "AI_GATEWAY_ID": "edgesoc",
+    "ACCESS_TEAM_DOMAIN": "replace-me.cloudflareaccess.com",
+    // AUD tag of the Access application that protects the dashboard (Zero Trust > Access > Applications)
+    "ACCESS_AUD": "replace-with-access-application-aud",
+    "TRIAGE_MODEL": "claude-haiku-5-5",
+    "DEEP_MODEL": "claude-opus-5-5",
+    "DAILY_DEEP_ANALYSES": "15",
+    "EMBEDDING_MODEL": "@cf/baai/bge-base-en-v1.5",
+    "FALLBACK_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "ADMIN_EMAILS": "",
+    "DEV_AUTH_BYPASS": "false"
+  }
+  // Secrets (never in this file): `npx wrangler secret put ANTHROPIC_API_KEY`, `... AUDIT_HMAC_KEY`
+}

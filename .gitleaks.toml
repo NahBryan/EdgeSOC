@@ -1,0 +1,7 @@
+# Gitleaks config: default rules, plus an allowlist for deliberately fake secrets in tests.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake credentials used to test the redaction code"
+paths = ['''worker/test/.*''']

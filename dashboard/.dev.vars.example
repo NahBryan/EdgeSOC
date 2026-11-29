@@ -1,0 +1,2 @@
+# Local development only (wrangler pages dev): act as this user against a Worker with DEV_AUTH_BYPASS=true.
+DEV_USER=admin@example.com
