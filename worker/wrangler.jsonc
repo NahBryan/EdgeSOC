@@ -28,7 +28,7 @@
   ],
 
   // Evidence storage (scan uploads, reports). R2 needs a card on the account, so this prototype uses
-  // Backblaze B2 (S3-compatible, free 10 GB) via the B2_* settings below. To use R2 instead, enable R2,
+  // Backblaze B2 (S3-compatible, free 10 GB) via the B2_* secrets. To use R2 instead, enable R2,
   // run `npx wrangler r2 bucket create edgesoc-evidence` and uncomment:
   // "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "edgesoc-evidence" }],
 
@@ -58,10 +58,7 @@
     "EMBEDDING_MODEL": "@cf/baai/bge-base-en-v1.5",
     "FALLBACK_MODEL": "@cf/meta/llama-3.1-8b-instruct",
     "ADMIN_EMAILS": "iambryanmike@gmail.com",
-    "B2_ENDPOINT": "",
-    "B2_BUCKET": "",
-    "B2_REGION": "",
     "DEV_AUTH_BYPASS": "false"
   }
-  // Secrets (never in this file): ANTHROPIC_API_KEY, AUDIT_HMAC_KEY, AI_GATEWAY_TOKEN (if the gateway is authenticated), B2_KEY_ID, B2_APPLICATION_KEY (`npx wrangler secret put <NAME>`)
+  // Secrets (never in this file): ANTHROPIC_API_KEY, AUDIT_HMAC_KEY, AI_GATEWAY_TOKEN (if the gateway is authenticated), B2_KEY_ID, B2_APPLICATION_KEY, B2_BUCKET, B2_ENDPOINT, B2_REGION (`npx wrangler secret put <NAME>`)
 }

@@ -53,6 +53,23 @@ describe("putEvidence", () => {
     expect(req.headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256 Credential=test-key-id\//);
   });
 
+  it("accepts an endpoint written as a URL and infers the region", async () => {
+    const { putEvidence } = await freshStorage();
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const env = {
+      ...baseEnv,
+      B2_ENDPOINT: "https://s3.eu-central-003.backblazeb2.com/",
+      B2_BUCKET: "bucket",
+      B2_KEY_ID: "k",
+      B2_APPLICATION_KEY: "s",
+    } as unknown as Env;
+    await putEvidence(env, "scans/y.json", "{}");
+    const req = fetchMock.mock.calls[0][0] as Request;
+    expect(req.url).toBe("https://s3.eu-central-003.backblazeb2.com/bucket/scans/y.json");
+    expect(req.headers.get("authorization")).toContain("/eu-central-003/s3/aws4_request");
+  });
+
   it("returns null instead of failing the scan when the upload fails", async () => {
     const { putEvidence } = await freshStorage();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("denied", { status: 403 })));

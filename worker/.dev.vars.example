@@ -7,4 +7,7 @@ AI_GATEWAY_TOKEN=
 # Optional: Backblaze B2 application key for evidence storage (leave empty to skip storing evidence)
 B2_KEY_ID=
 B2_APPLICATION_KEY=
+B2_BUCKET=
+B2_ENDPOINT=
+B2_REGION=
 DEV_AUTH_BYPASS=true
