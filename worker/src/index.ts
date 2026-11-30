@@ -5,6 +5,7 @@ import { API_KEY_PREFIX, AuthError, authenticate, requireInteractive, requireRol
 import { broadcast } from "./incident-room";
 import { KNOWLEDGE_SEED } from "./knowledge";
 import { redact } from "./redact";
+import { putEvidence } from "./storage";
 import {
   CreateKeyBody,
   CreateScanBody,
@@ -152,8 +153,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
     const scanId = id("scan");
 
     // Keep the raw upload as evidence in R2.
-    const sarifKey = `scans/${scanId}.json`;
-    await env.EVIDENCE.put(sarifKey, JSON.stringify(body), { httpMetadata: { contentType: "application/json" } });
+    const sarifKey = await putEvidence(env, `scans/${scanId}.json`, JSON.stringify(body));
 
     const stmts = [
       env.DB.prepare(

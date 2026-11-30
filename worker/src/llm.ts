@@ -12,6 +12,8 @@ export function claudeClient(env: Env): Anthropic {
   return new Anthropic({
     apiKey: env.ANTHROPIC_API_KEY,
     baseURL: `https://gateway.ai.cloudflare.com/v1/${env.CF_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/anthropic`,
+    // Needed when the gateway has "Authenticated Gateway" turned on (the default for new gateways).
+    defaultHeaders: env.AI_GATEWAY_TOKEN ? { "cf-aig-authorization": `Bearer ${env.AI_GATEWAY_TOKEN}` } : undefined,
     maxRetries: 2,
   });
 }

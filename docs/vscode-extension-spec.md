@@ -53,7 +53,7 @@ VS Code extension ──(Access JWT)──► Cloudflare WAF + Rate Limiting
 | AI Gateway | All Claude calls go through it (caching, rate limiting, cost analytics, logs) |
 | Vectorize | Knowledge base: CWE, OWASP Top 10, MITRE ATT&CK, past approved fixes (RAG for agents) |
 | D1 | Users, repos, findings, analyses, approvals, incidents, hash-chained audit log |
-| R2 | Raw SARIF uploads, evidence bundles, generated reports |
+| R2 → Backblaze B2 | Raw scan uploads and evidence. R2 needs a card on the account, so the prototype uses Backblaze B2 through its S3-compatible API; R2 is still supported by uncommenting one binding |
 | Durable Objects | `IncidentRoom`: one room per scan/incident, WebSocket push to extension and dashboard |
 | Zero Trust / Access | Sign-in (SSO); roles `developer`, `analyst`, `admin` from Access groups |
 | Rate Limiting + WAF | Rate-limit binding per user on `/v1/*`; WAF managed rules on the route |

@@ -2,4 +2,9 @@
 # The keys here also define the secret types (npm run types).
 ANTHROPIC_API_KEY=
 AUDIT_HMAC_KEY=
+# Only if your AI Gateway has "Authenticated Gateway" on: a token from the gateway's settings
+AI_GATEWAY_TOKEN=
+# Optional: Backblaze B2 application key for evidence storage (leave empty to skip storing evidence)
+B2_KEY_ID=
+B2_APPLICATION_KEY=
 DEV_AUTH_BYPASS=true

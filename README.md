@@ -38,15 +38,21 @@ Without `ANTHROPIC_API_KEY` the pipeline still runs end to end and falls back to
 ```powershell
 cd worker
 npx wrangler d1 create edgesoc                 # paste database_id into wrangler.jsonc
-npx wrangler r2 bucket create edgesoc-evidence
 npx wrangler vectorize create edgesoc-knowledge --dimensions=768 --metric=cosine
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put AUDIT_HMAC_KEY
+npx wrangler secret put AI_GATEWAY_TOKEN      # only if the AI Gateway is authenticated
 npx wrangler d1 migrations apply edgesoc --remote
 npm run deploy
 ```
 
 Then:
+0. **Evidence storage (optional).** R2 needs a payment card on the Cloudflare account, so the prototype stores
+   evidence in **Backblaze B2** (free 10 GB, S3-compatible): create a private bucket and an application key limited
+   to it, put the bucket name, endpoint (e.g. `s3.us-west-004.backblazeb2.com`) and region (`us-west-004`) in the
+   `B2_*` vars in `wrangler.jsonc`, and run `npx wrangler secret put B2_KEY_ID` and `... B2_APPLICATION_KEY`.
+   With nothing configured, scans still work; raw uploads just aren't kept. To use R2 later, enable it and uncomment
+   `r2_buckets` in `wrangler.jsonc`.
 1. Create an **AI Gateway** named `edgesoc` and set `CF_ACCOUNT_ID` in `wrangler.jsonc`.
 2. Put the Worker behind a **Zero Trust Access** application; set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`.
 3. Enable **WAF managed rules** on the route.
