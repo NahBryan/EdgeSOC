@@ -32,7 +32,7 @@ export class EdgeSocApi {
   constructor(private readonly secrets: vscode.SecretStorage) {}
 
   private get baseUrl(): string {
-    return vscode.workspace.getConfiguration("edgesoc").get<string>("apiUrl", "http://localhost:8787").replace(/\/$/, "");
+    return vscode.workspace.getConfiguration("edgesoc").get<string>("apiUrl", "https://edgesoc-api.blusyd.workers.dev").replace(/\/$/, "");
   }
 
   /** Stores the key after checking it works. Returns the signed-in identity. */

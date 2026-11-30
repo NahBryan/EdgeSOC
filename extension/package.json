@@ -161,7 +161,7 @@
       "properties": {
         "edgesoc.apiUrl": {
           "type": "string",
-          "default": "http://localhost:8787",
+          "default": "https://edgesoc-api.blusyd.workers.dev",
           "description": "EdgeSOC API (Worker) address, e.g. https://edgesoc-api.<subdomain>.workers.dev"
         },
         "edgesoc.scanners": {
@@ -190,7 +190,7 @@
         },
         "edgesoc.dashboardUrl": {
           "type": "string",
-          "default": "",
+          "default": "https://edgesoc-dashboard.pages.dev",
           "description": "EdgeSOC dashboard address (where you create API keys), e.g. https://edgesoc-dashboard.pages.dev"
         }
       }

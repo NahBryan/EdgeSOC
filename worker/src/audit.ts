@@ -6,6 +6,8 @@
 const GENESIS = "0".repeat(64);
 
 async function hmacHex(key: string, message: string): Promise<string> {
+  // Never sign with a missing or trivial key: that would make the chain forgeable.
+  if (!key || key.length < 16) throw new Error("AUDIT_HMAC_KEY secret is missing or too short (min 16 chars)");
   const enc = new TextEncoder();
   const cryptoKey = await crypto.subtle.importKey(
     "raw",
