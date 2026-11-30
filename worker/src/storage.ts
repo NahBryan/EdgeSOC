@@ -14,12 +14,12 @@ let s3: AwsClient | undefined;
 
 /** Accepts "s3.us-west-004.backblazeb2.com", "https://s3.us-west-004.backblazeb2.com/" etc. */
 function endpointHost(env: Env): string {
-  return (env.B2_ENDPOINT ?? "").trim().replace(/^https?:///i, "").replace(//+$/, "");
+  return (env.B2_ENDPOINT ?? "").trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 }
 
 /** B2 regions are the part after "s3." in the endpoint, e.g. us-west-004. */
 function region(env: Env): string {
-  return env.B2_REGION?.trim() || endpointHost(env).match(/^s3.([a-z0-9-]+)./i)?.[1] || "us-west-004";
+  return env.B2_REGION?.trim() || endpointHost(env).match(/^s3\.([a-z0-9-]+)\./i)?.[1] || "us-west-004";
 }
 
 function s3Client(env: Env): AwsClient | undefined {
