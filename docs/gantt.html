@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EdgeSOC project plan</title>
+<meta name="claude:search" content="A Gantt chart for the EdgeSOC student project: eight weeks of tasks grouped into four phases, each a coloured bar on a week-by-week timeline with a line marking today. Shows which tasks are done, in progress or still to do, plus milestones for the demo and final presentation. Also known as a project timeline or schedule.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status plan shown to a lecturer and team
+   IDEA a printed project wall-planner: week columns, phase bands, a red string for today
+   PICTURE the Gantt itself, full width, phases as tinted bands, bars coloured by status
+   COLOUR ice ground, ink bars for done, hot pink for in progress and today, outlined for to do
+   TYPE Space Grotesk 500 for titles and figures, Inter for text
+   LAYOUT title + finding + figures across the top, chart full width beneath; phone: chart scrolls sideways with task names pinned */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#5a7682,#93b3bf);--line:light-dark(#b9d9e4,#1c4252);--panel:light-dark(#ffffff,#0b2d3b);--band:light-dark(#eef8fb,#0a2836);--hot:#ff2e7e;--hol:light-dark(#cfe6ee,#0e3444)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:500 clamp(32px,4.4vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font:500 22px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end;margin-bottom:28px}
+.lede{margin:0;max-width:62ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:12px}
+.fig-n{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.fig-n b{display:block;font:500 clamp(28px,3.4vw,38px)/1.05 "Space Grotesk",sans-serif;white-space:nowrap}
+.fig-n span{font-size:14px;color:var(--soft)}
+.chart{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
+.grid{min-width:860px;position:relative}
+.row{display:grid;grid-template-columns:270px minmax(0,1fr);border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.name{position:sticky;left:0;z-index:2;background:var(--panel);padding:7px 12px 7px 16px;font-size:14px;line-height:1.3;border-right:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.lane{position:relative;min-height:36px}
+.head .name{font-weight:600;font-size:13px;color:var(--soft)}
+.weeks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));height:100%}
+.weeks div{padding:6px 8px;font-size:13px;line-height:1.25;border-left:1px solid var(--line);color:var(--soft)}
+.weeks div b{display:block;color:var(--ink);font-weight:600}
+.phase .name{background:var(--band);font:500 15px/1.3 "Space Grotesk",sans-serif}
+.phase .lane{background:var(--band)}
+.phase .lane span{position:absolute;top:50%;transform:translateY(-50%);font-size:13px;color:var(--soft);white-space:nowrap;padding-left:8px}
+.bar{position:absolute;top:9px;height:18px;border-radius:5px}
+.done{background:var(--ink)}
+.doing{background:var(--hot)}
+.todo{background:transparent;border:2px solid var(--ink)}
+.blocked{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--hot) 55%,transparent) 5px 8px);border:2px solid var(--hot)}
+.ms{position:absolute;top:9px;width:16px;height:16px;background:var(--hot);transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.ms-l{position:absolute;top:8px;font-size:13px;font-weight:600;white-space:nowrap;padding-left:14px}
+.cols{position:absolute;inset:0 0 0 270px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));pointer-events:none}
+.cols div{border-left:1px solid var(--line)}
+.hol{position:absolute;top:0;bottom:0;background:var(--hol);pointer-events:none}
+.today{position:absolute;top:0;bottom:0;width:2px;background:var(--hot);z-index:1;pointer-events:none}
+.today i{position:absolute;top:2px;left:5px;font:600 12px/1 Inter,sans-serif;font-style:normal;color:var(--hot);white-space:nowrap;background:var(--panel);padding:2px 4px;border-radius:3px}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 16px;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:26px;height:12px;border-radius:3px;display:inline-block}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px;margin-top:32px}
+.cols2 ul{margin:0;padding-left:20px}
+.cols2 li{margin-bottom:6px}
+.note{font-size:14px;color:var(--soft);margin-top:14px}
+@media(max-width:760px){.top{grid-template-columns:1fr}.row{grid-template-columns:190px minmax(0,1fr)}.cols{left:190px}.grid{min-width:760px}.name{font-size:13px;padding-left:12px}}
+@media(prefers-reduced-motion:no-preference){.bar{transform-origin:left;animation:grow .6s ease-out both}@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}}
+</style>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>EdgeSOC is ahead on the code half; network monitoring is the work left</h1>
+      <p class="lede">Eight-week plan from 23 Nov 2026 to 17 Jan 2027, following the four phases of the proposal. Foundation and the VS Code code-scanning half are built and deployed. The next four weeks add the network side: log ingestion, phishing detection and a real domain block on approval.</p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+
+  <section class="chart" aria-label="Gantt chart">
+    <div class="scroll"><div class="grid" id="grid"></div></div>
+    <div class="legend">
+      <span><i class="sw done"></i>Done</span>
+      <span><i class="sw doing"></i>In progress</span>
+      <span><i class="sw todo"></i>To do</span>
+      <span><i class="sw blocked"></i>Waiting on a sign-in or setting</span>
+      <span><i class="sw" style="background:var(--hol)"></i>Holidays (lighter weeks)</span>
+    </div>
+  </section>
+  <p class="note">Status as of 8 Dec 2026. The final presentation date (15 Jan 2027) is assumed; move the milestone if your faculty sets another day.</p>
+
+  <div class="cols2">
+    <section>
+      <h2>This week's blockers</h2>
+      <ul>
+        <li><b>Access AUD tag:</b> without it nobody can sign in to the dashboard, create an API key or run the live Claude test.</li>
+        <li><b>GitHub CLI:</b> not installed, so the repository isn't on GitHub and CI has never run.</li>
+        <li><b>Threat model and Terraform</b> were promised for weeks 1–2 and slipped into week 3.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Risks to the schedule</h2>
+      <ul>
+        <li>Weeks 5–6 fall over Christmas and New Year: plan fewer hours there and keep the MVP demo small (phishing report → approval → Gateway block).</li>
+        <li>The first CI run will surface scanner findings to triage; budget a day in week 7.</li>
+        <li>The team is two people, not the three to four the proposal assumed: cut the compliance reporter first if time runs short.</li>
+      </ul>
+    </section>
+  </div>
+</div></main>
+
+<script>
+{
+const START = new Date(2026, 10, 23); // Mon 23 Nov 2026
+const DAYS = 56;
+const d = (m, day) => new Date(m >= 10 ? 2026 : 2027, m, day);
+const tasks = [
+  {phase: "1. Foundation", span: "Weeks 1–2"},
+  {n: "Architecture and VS Code spec", s: d(10,23), e: d(10,27), st: "done"},
+  {n: "Worker API, D1 schema, audit chain", s: d(10,25), e: d(10,29), st: "done"},
+  {n: "CI/CD and DevSecOps workflows", s: d(10,27), e: d(10,30), st: "done"},
+  {n: "Dashboard, Access sign-in, API keys", s: d(10,29), e: d(11,2), st: "done"},
+  {n: "Cloudflare deploy (D1, Vectorize, Pages, B2)", s: d(10,29), e: d(11,5), st: "done"},
+  {n: "Access app and live sign-in test", s: d(11,7), e: d(11,9), st: "blocked"},
+  {n: "Push to GitHub, first CI run", s: d(11,8), e: d(11,10), st: "blocked"},
+  {n: "Threat model (OWASP Threat Dragon)", s: d(11,9), e: d(11,11), st: "todo"},
+  {n: "Terraform baseline", s: d(11,10), e: d(11,13), st: "todo"},
+  {phase: "2. Core detection", span: "Weeks 3–4"},
+  {n: "Code-security agents (VS Code)", s: d(10,27), e: d(11,1), st: "done"},
+  {n: "Seed Vectorize knowledge base", s: d(11,9), e: d(11,10), st: "todo"},
+  {n: "Event ingestion API /v1/events", s: d(11,10), e: d(11,13), st: "todo"},
+  {n: "Threat-feed sync (URLhaus, ThreatFox, OpenPhish)", s: d(11,12), e: d(11,15), st: "todo"},
+  {n: "Rule detections (look-alike domains, failed logins)", s: d(11,14), e: d(11,17), st: "todo"},
+  {n: "Phishing analyst + report-email upload", s: d(11,15), e: d(11,20), st: "todo"},
+  {n: "Threat-detection agent (correlation, ATT&CK)", s: d(11,17), e: d(11,22), st: "todo"},
+  {phase: "3. Response and approval", span: "Weeks 5–6"},
+  {n: "Response planner agent", s: d(11,21), e: d(11,24), st: "todo"},
+  {n: "Gateway DNS block on approval", s: d(11,22), e: d(11,28), st: "todo"},
+  {n: "Offline collector (Docker, Windows events, DNS)", s: d(11,27), e: d(0,1), st: "todo"},
+  {n: "Compliance reporter", s: d(11,29), e: d(0,2), st: "todo"},
+  {n: "MVP demo", ms: d(0,3)},
+  {phase: "4. Hardening and demo", span: "Weeks 7–8"},
+  {n: "Fix scanner findings (Semgrep, Trivy, Checkov, ZAP)", s: d(0,4), e: d(0,8), st: "todo"},
+  {n: "PromptFoo tests for the new agents", s: d(0,5), e: d(0,8), st: "todo"},
+  {n: "Simulated-attack demo script", s: d(0,8), e: d(0,11), st: "todo"},
+  {n: "MkDocs docs and final report", s: d(0,9), e: d(0,14), st: "todo"},
+  {n: "Presentation rehearsal", s: d(0,12), e: d(0,14), st: "todo"},
+  {n: "Final presentation", ms: d(0,15)}
+];
+
+const MS = 86400000;
+const pct = (date) => Math.max(0, Math.min(100, ((date - START) / MS) / DAYS * 100));
+const fmt = (x) => x.toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+const now = new Date();
+const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const label = {done: "done", doing: "in progress", todo: "to do", blocked: "waiting"};
+
+const weeks = Array.from({length: 8}, (_, i) => {
+  const a = new Date(START.getTime() + i * 7 * MS);
+  const b = new Date(a.getTime() + 6 * MS);
+  return `<div><b>W${i + 1}</b>${fmt(a)}–${fmt(b)}</div>`;
+}).join("");
+
+const rows = tasks.map(t => {
+  if (t.phase) return `<div class="row phase"><div class="name">${t.phase}</div><div class="lane"><span>${t.span}</span></div></div>`;
+  if (t.ms) {
+    const x = pct(t.ms);
+    const lab = x > 80 ? `<span class="ms-l" style="right:${100 - x + 1.5}%;padding-left:0;padding-right:14px">${fmt(t.ms)}</span>` : `<span class="ms-l" style="left:${x}%">${fmt(t.ms)}</span>`;
+    return `<div class="row"><div class="name"><span class="dot" style="background:var(--hot);transform:rotate(45deg)"></span><b>${t.n}</b></div><div class="lane"><i class="ms" style="left:${x}%" title="${t.n}, ${fmt(t.ms)}"></i>${lab}</div></div>`;
+  }
+  const end = new Date(t.e.getTime() + MS);
+  const l = pct(t.s), w = Math.max(1.2, pct(end) - l);
+  const dotCls = t.st === "todo" ? "todo" : t.st;
+  return `<div class="row"><div class="name"><span class="dot ${dotCls}"></span>${t.n}</div><div class="lane"><i class="bar ${t.st}" style="left:${l}%;width:${w}%" title="${t.n}: ${fmt(t.s)}–${fmt(t.e)} (${label[t.st]})"></i></div></div>`;
+}).join("");
+
+const hl = pct(new Date(2026, 11, 24)), hr = pct(new Date(2027, 0, 2));
+const tx = pct(today);
+const showToday = today >= START && today <= new Date(START.getTime() + DAYS * MS);
+
+const grid = document.getElementById("grid");
+grid.innerHTML =
+  `<div class="cols" aria-hidden="true"><div class="hol" style="left:${hl}%;width:${hr - hl}%"></div>` +
+  Array.from({length: 8}, () => "<div></div>").join("") +
+  (showToday ? `<div class="today" style="left:${tx}%"><i>Today</i></div>` : "") +
+  `</div>` +
+  `<div class="row head"><div class="name">Task</div><div class="lane"><div class="weeks">${weeks}</div></div></div>` + rows;
+
+const work = tasks.filter(t => t.st);
+const done = work.filter(t => t.st === "done").length;
+const daysTo = (x) => Math.max(0, Math.round((x - today) / MS));
+const week = Math.min(8, Math.max(1, Math.floor((today - START) / MS / 7) + 1));
+const figs = [
+  [`${done}/${work.length}`, "tasks done"],
+  [`Week ${week}`, "of 8"],
+  [`${daysTo(d(0,3))} days`, "to the MVP demo"],
+  [`${daysTo(d(0,15))} days`, "to the final presentation"]
+];
+document.getElementById("figs").innerHTML = figs.map(([b, s]) => `<div class="fig-n"><b>${b}</b><span>${s}</span></div>`).join("");
+}
+</script>
+</body>
+</html>
