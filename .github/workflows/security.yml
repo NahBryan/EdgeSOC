@@ -96,7 +96,7 @@ jobs:
       - if: env.ANTHROPIC_API_KEY != ''
         run: npx --yes promptfoo@latest eval -c promptfoo/promptfooconfig.yaml --no-cache -o promptfoo-results.json
       - if: always() && env.ANTHROPIC_API_KEY != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: promptfoo-results
           path: worker/promptfoo-results.json

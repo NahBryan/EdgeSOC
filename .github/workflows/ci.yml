@@ -52,7 +52,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npx vsce package --skip-license --allow-missing-repository -o edgesoc.vsix
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: edgesoc-vsix
           path: extension/edgesoc.vsix
@@ -94,7 +94,7 @@ jobs:
           --certificate-identity "https://github.com/${{ github.workflow_ref }}"
           --certificate-oidc-issuer https://token.actions.githubusercontent.com
           edgesoc.vsix
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: edgesoc-vsix-signed
           path: |
