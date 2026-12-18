@@ -13,6 +13,13 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       extension-deps: { patterns: ["*"] }
+    # These types must match the oldest VS Code we support (engines.vscode) and the Node it
+    # ships (20). vsce refuses @types/vscode newer than engines.vscode, so bump them by hand.
+    ignore:
+      - dependency-name: "@types/vscode"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
