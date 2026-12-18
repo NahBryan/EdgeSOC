@@ -204,11 +204,11 @@
     "package": "npm run build && vsce package"
   },
   "devDependencies": {
-    "@types/node": "^20.19.43",
-    "@types/vscode": "^1.95.0",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   }
 }
