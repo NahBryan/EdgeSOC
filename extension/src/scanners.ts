@@ -51,7 +51,13 @@ function rel(root: string, file: string): string {
 }
 
 async function semgrep(root: string): Promise<IncomingFinding[] | ExecResult> {
-  const r = await run("semgrep", ["scan", "--config", "auto", "--json", "--quiet", "--metrics", "off", "."], root);
+  // `--config auto` requires metrics to be on, so use explicit registry rulesets (same as CI).
+  const r = await run(
+    "semgrep",
+    ["scan", "--config", "p/default", "--config", "p/secrets", "--json", "--quiet", "--metrics", "off",
+     "--exclude", "node_modules", "--exclude", "dist", "."],
+    root,
+  );
   if (r.missing || r.error) return r;
   const data = JSON.parse(r.stdout) as {
     results: { check_id: string; path: string; start: { line: number }; end: { line: number }; extra: { message: string; severity: string } }[];

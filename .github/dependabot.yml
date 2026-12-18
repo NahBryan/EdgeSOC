@@ -1,20 +1,27 @@
 version: 2
 updates:
+  # cooldown: wait a week before proposing a newly published version (malicious or broken releases are usually pulled by then).
   - package-ecosystem: npm
     directory: /worker
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       worker-deps: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /extension
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       extension-deps: { patterns: ["*"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /dashboard
     schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
     groups:
       dashboard-deps: { patterns: ["*"] }
