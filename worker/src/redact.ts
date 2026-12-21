@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { CreateScanBody } from "./types";
+
 /**
  * Defensive second redaction pass (the extension redacts first). Anything that looks like a credential
  * is replaced before it is stored in D1 or sent to any model.
@@ -21,4 +24,25 @@ export function redact(text: string): string {
     );
   }
   return out;
+}
+
+/**
+ * Returns a copy of the validated scan body with every finding's `snippet` and `message`
+ * redacted using `redact()`, so secrets never reach evidence storage (R2/B2) in the clear.
+ *
+ * The original body is left untouched for any processing that legitimately requires it
+ * (e.g. D1 insertion, which redacts per-field as defense-in-depth).
+ *
+ * Both evidence storage and D1 redaction flow through the same `redact()` function, so
+ * the redaction behavior stays consistent across the two storage layers.
+ */
+export function sanitizeScanBody(body: z.infer<typeof CreateScanBody>): z.infer<typeof CreateScanBody> {
+  return {
+    ...body,
+    findings: body.findings.map((f) => ({
+      ...f,
+      snippet: redact(f.snippet),
+      message: redact(f.message),
+    })),
+  };
 }

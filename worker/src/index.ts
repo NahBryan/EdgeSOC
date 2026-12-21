@@ -4,7 +4,7 @@ import { appendAudit, verifyAudit } from "./audit";
 import { API_KEY_PREFIX, AuthError, authenticate, requireInteractive, requireRole, sha256Hex } from "./auth";
 import { broadcast } from "./incident-room";
 import { KNOWLEDGE_SEED } from "./knowledge";
-import { redact } from "./redact";
+import { redact, sanitizeScanBody } from "./redact";
 import { putEvidence } from "./storage";
 import {
   CreateKeyBody,
@@ -152,8 +152,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
     const body = CreateScanBody.parse(await request.json());
     const scanId = id("scan");
 
-    // Keep the raw upload as evidence in R2.
-    const sarifKey = await putEvidence(env, `scans/${scanId}.json`, JSON.stringify(body));
+    // Sanitize finding snippets/messages before evidence storage so secrets never
+    // reach R2/B2 in the clear. The original body is preserved for D1 insertion,
+    // which redacts per-field as defense-in-depth.
+    const sanitizedBody = sanitizeScanBody(body);
+    const sarifKey = await putEvidence(env, `scans/${scanId}.json`, JSON.stringify(sanitizedBody));
 
     const stmts = [
       env.DB.prepare(
