@@ -6,8 +6,11 @@ import type { IncomingFinding, Scanner } from "../../worker/src/types";
 
 /**
  * Runs the local scanners (no network or AI needed) and normalizes their JSON output.
- * Every snippet is redacted on this machine before anything is sent to EdgeSOC.
+ * Every snippet and message is redacted on this machine before anything is sent to EdgeSOC.
  */
+
+/** Consistent internal severity representation shared across all scanners. */
+export type NormalizedSeverity = "critical" | "high" | "medium" | "low" | "info" | "unknown";
 
 export interface ScanOutcome {
   findings: IncomingFinding[];
@@ -46,8 +49,53 @@ async function snippet(root: string, file: string, start: number, end: number): 
 }
 
 function rel(root: string, file: string): string {
-  const abs = path.isAbsolute(file) ? file : path.join(root, file.replace(/^[/\\]/, ""));
-  return path.relative(root, abs).split(path.sep).join("/");
+  const abs = path.resolve(root, file);
+  const relative = path.relative(path.resolve(root), abs);
+  // Keep paths outside the workspace absolute, including paths on another drive.
+  const result = relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? abs : relative;
+  return result.split(path.sep).join("/");
+}
+
+/** Map any scanner-specific severity string onto the consistent internal set.
+ *  A scanner that provides no severity yields "unknown" (we never invent one).
+ *  CRITICAL is preserved as critical and is never collapsed into HIGH. */
+const SEVERITY_ALIASES: Record<string, NormalizedSeverity> = {
+  critical: "critical",
+  high: "high",
+  medium: "medium",
+  low: "low",
+  info: "info",
+  // Semgrep
+  error: "high",
+  warning: "medium",
+  hint: "info",
+};
+
+export function normalizeSeverity(raw: string | undefined | null): NormalizedSeverity {
+  if (typeof raw !== "string") return "unknown";
+  const key = raw.trim().toLowerCase();
+  return Object.hasOwn(SEVERITY_ALIASES, key) ? SEVERITY_ALIASES[key] : "unknown";
+}
+
+interface SemgrepResult {
+  check_id: string;
+  path: string;
+  start: { line: number };
+  end: { line: number };
+  extra: { message: string; severity: string };
+}
+
+export function semgrepFinding(root: string, x: SemgrepResult, sourceSnippet: string): IncomingFinding {
+  return {
+    scanner: "semgrep",
+    ruleId: x.check_id,
+    filePath: rel(root, x.path),
+    startLine: x.start.line,
+    endLine: x.end.line,
+    snippet: redact(sourceSnippet),
+    message: redact(x.extra.message),
+    severity: normalizeSeverity(x.extra.severity),
+  };
 }
 
 async function semgrep(root: string): Promise<IncomingFinding[] | ExecResult> {
@@ -59,40 +107,62 @@ async function semgrep(root: string): Promise<IncomingFinding[] | ExecResult> {
     root,
   );
   if (r.missing || r.error) return r;
-  const data = JSON.parse(r.stdout) as {
-    results: { check_id: string; path: string; start: { line: number }; end: { line: number }; extra: { message: string; severity: string } }[];
-  };
+  const data = JSON.parse(r.stdout) as { results: SemgrepResult[] };
   return Promise.all(
-    data.results.map(async (x) => ({
-      scanner: "semgrep" as const,
-      ruleId: x.check_id,
-      filePath: rel(root, x.path),
-      startLine: x.start.line,
-      endLine: x.end.line,
-      snippet: await snippet(root, x.path, x.start.line, x.end.line),
-      message: redact(x.extra.message),
-      severity: x.extra.severity,
-    })),
+    data.results.map(async (x) => semgrepFinding(root, x, await snippet(root, x.path, x.start.line, x.end.line))),
   );
+}
+
+interface GitleaksResult {
+  RuleID: string;
+  File: string;
+  StartLine: number;
+  EndLine: number;
+  Description: string;
+}
+
+export function gitleaksFinding(root: string, x: GitleaksResult, sourceSnippet: string): IncomingFinding {
+  return {
+    scanner: "gitleaks",
+    ruleId: x.RuleID,
+    filePath: rel(root, x.File),
+    startLine: x.StartLine,
+    endLine: x.EndLine,
+    snippet: redact(sourceSnippet),
+    message: redact(x.Description),
+    severity: "unknown",
+  };
 }
 
 async function gitleaks(root: string): Promise<IncomingFinding[] | ExecResult> {
   // --redact keeps the secret value out of the report itself.
   const r = await run("gitleaks", ["dir", ".", "--report-format", "json", "--report-path", "-", "--redact", "--no-banner", "--log-level", "error"], root);
   if (r.missing || r.error) return r;
-  const data = JSON.parse(r.stdout || "[]") as { RuleID: string; File: string; StartLine: number; EndLine: number; Description: string }[];
+  const data = JSON.parse(r.stdout || "[]") as GitleaksResult[];
   return Promise.all(
-    data.map(async (x) => ({
-      scanner: "gitleaks" as const,
-      ruleId: x.RuleID,
-      filePath: rel(root, x.File),
-      startLine: x.StartLine,
-      endLine: x.EndLine,
-      snippet: await snippet(root, x.File, x.StartLine, x.EndLine),
-      message: x.Description,
-      severity: "high",
-    })),
+    data.map(async (x) => gitleaksFinding(root, x, await snippet(root, x.File, x.StartLine, x.EndLine))),
   );
+}
+
+interface OsvVulnerability {
+  id: string;
+  summary?: string;
+  database_specific?: { severity?: string | null };
+}
+
+export function osvFinding(root: string, manifest: string, pkg: { name: string; version: string }, v: OsvVulnerability): IncomingFinding {
+  return {
+    scanner: "osv",
+    ruleId: v.id,
+    filePath: rel(root, manifest),
+    // OSV reports package-level findings without source lines. D1 requires non-null
+    // line numbers, so retain the manifest path and use line 1 as a placeholder.
+    startLine: 1,
+    endLine: 1,
+    snippet: redact(`${pkg.name}@${pkg.version}`),
+    message: redact(v.summary ?? v.id),
+    severity: normalizeSeverity(v.database_specific?.severity),
+  };
 }
 
 async function osv(root: string): Promise<IncomingFinding[] | ExecResult> {
@@ -101,50 +171,71 @@ async function osv(root: string): Promise<IncomingFinding[] | ExecResult> {
   const data = JSON.parse(r.stdout) as {
     results?: {
       source: { path: string };
-      packages: { package: { name: string; version: string }; vulnerabilities?: { id: string; summary?: string; database_specific?: { severity?: string } }[] }[];
+      packages: { package: { name: string; version: string }; vulnerabilities?: OsvVulnerability[] }[];
     }[];
   };
   const out: IncomingFinding[] = [];
   for (const res of data.results ?? []) {
     for (const p of res.packages) {
       for (const v of p.vulnerabilities ?? []) {
-        out.push({
-          scanner: "osv",
-          ruleId: v.id,
-          filePath: rel(root, res.source.path),
-          startLine: 1,
-          endLine: 1,
-          snippet: `${p.package.name}@${p.package.version}`,
-          message: v.summary ?? v.id,
-          severity: v.database_specific?.severity ?? "unknown",
-        });
+        out.push(osvFinding(root, res.source.path, p.package, v));
       }
     }
   }
   return out;
 }
 
+interface CheckovFailedCheck {
+  check_id: string;
+  check_name: string;
+  file_path: string;
+  absolute_file_path?: string;
+  file_line_range: [number, number];
+  severity?: string | null;
+}
+
+interface CheckovReport {
+  results?: { failed_checks?: CheckovFailedCheck[] };
+}
+
+function checkovPath(root: string, c: CheckovFailedCheck): string {
+  if (c.absolute_file_path) return c.absolute_file_path;
+  // Checkov's file_path can have a leading slash relative to its scan directory.
+  // Preserve native absolute paths within the workspace and drive-qualified paths.
+  const relative = path.relative(path.resolve(root), c.file_path);
+  if (c.file_path.startsWith("/") && !c.file_path.startsWith("//") &&
+      (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))) {
+    return path.join(root, c.file_path.slice(1));
+  }
+  return c.file_path;
+}
+
+export function checkovFinding(root: string, c: CheckovFailedCheck, sourceSnippet: string): IncomingFinding {
+  const [start, end] = c.file_line_range;
+  const startLine = Math.max(1, start);
+  const endLine = Math.max(1, end);
+  return {
+    scanner: "checkov",
+    ruleId: c.check_id,
+    filePath: rel(root, checkovPath(root, c)),
+    startLine,
+    endLine,
+    snippet: redact(sourceSnippet),
+    message: redact(c.check_name),
+    severity: normalizeSeverity(c.severity),
+  };
+}
+
 async function checkov(root: string): Promise<IncomingFinding[] | ExecResult> {
   const r = await run("checkov", ["-d", ".", "-o", "json", "--quiet", "--compact"], root);
   if (r.missing || r.error) return r;
   const parsed = JSON.parse(r.stdout) as unknown;
-  const reports = (Array.isArray(parsed) ? parsed : [parsed]) as {
-    results?: { failed_checks?: { check_id: string; check_name: string; file_path: string; file_line_range: [number, number]; severity?: string | null }[] };
-  }[];
+  const reports = (Array.isArray(parsed) ? parsed : [parsed]) as CheckovReport[];
   const out: IncomingFinding[] = [];
   for (const rep of reports) {
     for (const c of rep.results?.failed_checks ?? []) {
       const [start, end] = c.file_line_range;
-      out.push({
-        scanner: "checkov",
-        ruleId: c.check_id,
-        filePath: rel(root, c.file_path),
-        startLine: Math.max(1, start),
-        endLine: Math.max(1, end),
-        snippet: await snippet(root, c.file_path.replace(/^[/\\]/, ""), Math.max(1, start), Math.max(1, end)),
-        message: c.check_name,
-        severity: c.severity ?? "medium",
-      });
+      out.push(checkovFinding(root, c, await snippet(root, checkovPath(root, c), Math.max(1, start), Math.max(1, end))));
     }
   }
   return out;
