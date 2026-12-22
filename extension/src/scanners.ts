@@ -20,9 +20,9 @@ interface ExecResult {
   error?: string;
 }
 
-function run(cmd: string, args: string[], cwd: string): Promise<ExecResult> {
+function exec(file: string, args: string[], cwd: string): Promise<ExecResult> {
   return new Promise((resolve) => {
-    execFile(cmd, args, { cwd, maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60 * 1000, windowsHide: true }, (err, stdout, stderr) => {
+    execFile(file, args, { cwd, maxBuffer: 64 * 1024 * 1024, timeout: 10 * 60 * 1000, windowsHide: true }, (err, stdout, stderr) => {
       const e = err as (NodeJS.ErrnoException & { code?: string | number }) | null;
       if (e?.code === "ENOENT") return resolve({ stdout: "", missing: true });
       // Scanners exit non-zero when they *find* something; only treat empty stdout as a failure.
@@ -30,6 +30,23 @@ function run(cmd: string, args: string[], cwd: string): Promise<ExecResult> {
       resolve({ stdout, missing: false });
     });
   });
+}
+
+/** True when cmd.exe could not find the `.cmd` launcher ("not recognized", exit code 9009). */
+function cmdNotFound(r: ExecResult): boolean {
+  return !!r.error && /is not recognized as an internal or external command|9009/.test(r.error);
+}
+
+async function run(cmd: string, args: string[], cwd: string): Promise<ExecResult> {
+  const r = await exec(cmd, args, cwd);
+  // On Windows, Python tools installed with pip/pipx (e.g. Checkov) are often `.cmd` launchers, which execFile
+  // cannot start directly. Retry through cmd.exe. The arguments are fixed strings from this file (no user input),
+  // so there is nothing for the shell to interpret.
+  if (r.missing && process.platform === "win32") {
+    const viaCmd = await exec("cmd.exe", ["/d", "/s", "/c", `${cmd}.cmd`, ...args], cwd);
+    return cmdNotFound(viaCmd) ? { stdout: "", missing: true } : viaCmd;
+  }
+  return r;
 }
 
 const MAX_SNIPPET_LINES = 40;
