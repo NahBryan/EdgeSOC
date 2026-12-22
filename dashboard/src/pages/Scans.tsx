@@ -1,3 +1,5 @@
+import { Anchor, Button, Card, Table } from "@mantine/core";
+import { IconRefresh } from "@tabler/icons-react";
 import { api } from "../api";
 import { Empty, ErrorNote, Loading, PageHeader, StatusBadge, useLoad, when } from "../ui";
 
@@ -5,54 +7,56 @@ export function Scans() {
   const [data, error, reload] = useLoad(() => api.scans());
   return (
     <>
-      <PageHeader title="Code scans">
-        <button className="btn" onClick={reload}>
+      <PageHeader
+        title="Code scans"
+        description="Scans sent from the VS Code extension. Fixes are approved or rejected in VS Code, where the code is."
+      >
+        <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={reload}>
           Refresh
-        </button>
+        </Button>
       </PageHeader>
-      <p className="lede">
-        Scans sent from the VS Code extension. Fixes are approved or rejected in VS Code, where the code is.
-      </p>
-      <section className="card">
+      <Card withBorder>
         {error ? (
           <ErrorNote error={error} />
         ) : !data ? (
           <Loading />
         ) : data.scans.length === 0 ? (
-          <Empty>No scans yet.</Empty>
+          <Empty title="No scans yet">Run EdgeSOC: Scan Workspace in VS Code.</Empty>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Repository</th>
-                <th>By</th>
-                <th>Status</th>
-                <th className="num">Findings</th>
-                <th className="num">High/critical</th>
-                <th className="num">Fixes approved</th>
-                <th>When</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.scans.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <a href={`#/scans/${s.id}`}>{s.repo}</a>
-                  </td>
-                  <td>{s.created_by}</td>
-                  <td>
-                    <StatusBadge status={s.status} />
-                  </td>
-                  <td className="num">{s.findings}</td>
-                  <td className="num">{s.serious ?? 0}</td>
-                  <td className="num">{s.approved ?? 0}</td>
-                  <td>{when(s.created_at)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table.ScrollContainer minWidth={760}>
+            <Table highlightOnHover verticalSpacing="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Repository</Table.Th>
+                  <Table.Th>By</Table.Th>
+                  <Table.Th>Status</Table.Th>
+                  <Table.Th ta="right">Findings</Table.Th>
+                  <Table.Th ta="right">High/critical</Table.Th>
+                  <Table.Th ta="right">Fixes approved</Table.Th>
+                  <Table.Th>When</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {data.scans.map((s) => (
+                  <Table.Tr key={s.id}>
+                    <Table.Td>
+                      <Anchor href={`#/scans/${s.id}`}>{s.repo}</Anchor>
+                    </Table.Td>
+                    <Table.Td>{s.created_by}</Table.Td>
+                    <Table.Td>
+                      <StatusBadge status={s.status} />
+                    </Table.Td>
+                    <Table.Td ta="right">{s.findings}</Table.Td>
+                    <Table.Td ta="right">{s.serious ?? 0}</Table.Td>
+                    <Table.Td ta="right">{s.approved ?? 0}</Table.Td>
+                    <Table.Td>{when(s.created_at)}</Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
-      </section>
+      </Card>
     </>
   );
 }

@@ -2,7 +2,7 @@
   "name": "edgesoc-vscode",
   "displayName": "EdgeSOC Security Assistant",
   "description": "Multi-agent, human-approved security review for SME developers and SOC analysts.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "edgesoc-group1",
   "license": "MIT",
   "engines": {

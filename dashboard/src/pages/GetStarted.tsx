@@ -1,3 +1,5 @@
+import { Anchor, Button, Card, Code, Kbd, List, Stepper, Text } from "@mantine/core";
+import { IconDownload } from "@tabler/icons-react";
 import { PageHeader } from "../ui";
 
 // Set at build time (VITE_API_URL) to the deployed edgesoc-api Worker URL.
@@ -6,65 +8,84 @@ const API_URL = import.meta.env.VITE_API_URL || "https://edgesoc-api.<your-subdo
 export function GetStarted() {
   return (
     <>
-      <PageHeader title="Get started" />
-      <ol className="steps">
-        <li>
-          <h2>Install the VS Code extension</h2>
-          <p>
-            <a className="btn btn-primary" href="/downloads/edgesoc.vsix" download>
-              Download edgesoc.vsix
-            </a>
-          </p>
-          <p>
-            In VS Code open the Extensions view, click <strong>⋯</strong> → <strong>Install from VSIX…</strong> and pick
-            the file. Each build is signed with Sigstore; the signature bundle is at{" "}
-            <a href="/downloads/edgesoc.vsix.sigstore.json">edgesoc.vsix.sigstore.json</a>.
-          </p>
-        </li>
-        <li>
-          <h2>Create an API key</h2>
-          <p>
-            Go to <a href="#/keys">API keys</a>, create a key and copy it. It is shown only once.
-          </p>
-        </li>
-        <li>
-          <h2>Connect VS Code</h2>
-          <p>
-            Run <strong>EdgeSOC: Set API Key</strong> from the Command Palette (Ctrl+Shift+P) and paste the key. It is
-            stored in your operating system's keychain, not in settings.
-          </p>
-          <p>
-            If your organization runs its own EdgeSOC, set <code>edgesoc.apiUrl</code> to its API address, for example{" "}
-            <code>{API_URL}</code>.
-          </p>
-        </li>
-        <li>
-          <h2>Install at least one scanner</h2>
-          <p>Scanners run on your machine; only redacted findings are sent to EdgeSOC.</p>
-          <ul>
-            <li>
-              Semgrep (code bugs): <code>pip install semgrep</code>
-            </li>
-            <li>
-              Gitleaks (leaked secrets): <a href="https://github.com/gitleaks/gitleaks/releases">releases page</a>
-            </li>
-            <li>
-              OSV-Scanner (vulnerable dependencies):{" "}
-              <a href="https://github.com/google/osv-scanner/releases">releases page</a>
-            </li>
-            <li>
-              Checkov (Terraform, Dockerfiles): <code>pip install checkov</code>
-            </li>
-          </ul>
-        </li>
-        <li>
-          <h2>Scan</h2>
-          <p>
-            Open a project and run <strong>EdgeSOC: Scan Workspace</strong>. Review each proposed fix as a diff, then
-            approve or reject it. Results also appear under <a href="#/scans">Code scans</a>.
-          </p>
-        </li>
-      </ol>
+      <PageHeader title="Get started" description="Five steps from nothing to your first AI-reviewed scan." />
+      <Card withBorder padding="xl">
+        <Stepper active={-1} orientation="vertical" allowNextStepsSelect={false}>
+          <Stepper.Step
+            label="Install the VS Code extension"
+            description={
+              <>
+                <Button
+                  component="a"
+                  href="/downloads/edgesoc.vsix"
+                  download
+                  leftSection={<IconDownload size={16} />}
+                  size="xs"
+                  my="xs"
+                >
+                  Download edgesoc.vsix
+                </Button>
+                <Text size="sm">
+                  In VS Code open Extensions, click <b>⋯</b> → <b>Install from VSIX…</b> and pick the file. Each CI build is
+                  signed with Sigstore (<Anchor href="/downloads/edgesoc.vsix.sigstore.json">signature bundle</Anchor>).
+                </Text>
+              </>
+            }
+          />
+          <Stepper.Step
+            label="Create an API key"
+            description={
+              <Text size="sm">
+                Go to <Anchor href="#/keys">API keys</Anchor>, create a key and copy it. It is shown only once.
+              </Text>
+            }
+          />
+          <Stepper.Step
+            label="Connect VS Code"
+            description={
+              <Text size="sm">
+                Press <Kbd>Ctrl</Kbd> + <Kbd>Shift</Kbd> + <Kbd>P</Kbd>, run <b>EdgeSOC: Set API Key</b> and paste the key.
+                It's kept in VS Code's secret storage, not in settings. The extension talks to <Code>{API_URL}</Code>{" "}
+                (setting <Code>edgesoc.apiUrl</Code>).
+              </Text>
+            }
+          />
+          <Stepper.Step
+            label="Install at least one scanner"
+            description={
+              <>
+                <Text size="sm" mb={4}>
+                  Scanners run on your machine; only redacted findings are sent to EdgeSOC.
+                </Text>
+                <List size="sm" spacing={2}>
+                  <List.Item>
+                    Semgrep (code bugs): <Code>pipx install semgrep</Code>
+                  </List.Item>
+                  <List.Item>
+                    Gitleaks (leaked secrets): <Anchor href="https://github.com/gitleaks/gitleaks/releases">releases</Anchor>
+                  </List.Item>
+                  <List.Item>
+                    OSV-Scanner (vulnerable dependencies):{" "}
+                    <Anchor href="https://github.com/google/osv-scanner/releases">releases</Anchor>
+                  </List.Item>
+                  <List.Item>
+                    Checkov (Terraform, Dockerfiles): <Code>pipx install checkov</Code>
+                  </List.Item>
+                </List>
+              </>
+            }
+          />
+          <Stepper.Step
+            label="Scan"
+            description={
+              <Text size="sm">
+                Open a project and run <b>EdgeSOC: Scan Workspace</b>. Review each proposed fix as a diff, then approve or
+                reject it. Results also appear under <Anchor href="#/scans">Code scans</Anchor>.
+              </Text>
+            }
+          />
+        </Stepper>
+      </Card>
     </>
   );
 }

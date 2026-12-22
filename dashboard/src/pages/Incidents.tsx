@@ -1,3 +1,5 @@
+import { Alert, Badge, Button, Card, Code, Group, List, Modal, Stack, Text, Textarea, Title } from "@mantine/core";
+import { IconCheck, IconRefresh, IconX } from "@tabler/icons-react";
 import { useState } from "react";
 import { api, type Incident } from "../api";
 import { Empty, ErrorNote, Loading, PageHeader, SeverityBadge, useLoad, when } from "../ui";
@@ -10,79 +12,136 @@ function actions(i: Incident): { action: string; target: string }[] {
   }
 }
 
+type Pending = { incident: Incident; decision: "approve" | "reject" };
+
 export function Incidents() {
   const [data, error, reload] = useLoad(() => api.incidents());
   const [message, setMessage] = useState<string>();
   const [actionError, setActionError] = useState<Error>();
+  const [pending, setPending] = useState<Pending>();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  async function decide(i: Incident, decision: "approve" | "reject") {
-    let reason: string | undefined;
-    if (decision === "approve") {
-      if (!confirm(`Approve the response playbook for “${i.title}”?`)) return;
-    } else {
-      const r = prompt("Why are you rejecting this playbook? (saved in the audit log)");
-      if (r === null) return;
-      reason = r;
-    }
+  function open(incident: Incident, decision: Pending["decision"]) {
+    setReason("");
+    setPending({ incident, decision });
+  }
+
+  async function submit() {
+    if (!pending) return;
+    setBusy(true);
     setActionError(undefined);
     try {
-      const res = await api.decideIncident(i.id, decision, reason);
+      const { incident, decision } = pending;
+      const res = await api.decideIncident(incident.id, decision, decision === "reject" ? reason.trim() : undefined);
       setMessage(`Playbook ${decision === "approve" ? "approved" : "rejected"}. ${res.note ?? ""}`);
+      setPending(undefined);
       reload();
     } catch (err) {
       setActionError(err as Error);
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
     <>
-      <PageHeader title="Incidents">
-        <button className="btn" onClick={reload}>
+      <PageHeader
+        title="Incidents"
+        description="Agents propose response actions; nothing runs until an analyst approves it. Every decision is written to the audit log."
+      >
+        <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={reload}>
           Refresh
-        </button>
+        </Button>
       </PageHeader>
-      <p className="lede">
-        Agents propose response actions; nothing runs until an analyst approves it. Every decision is written to the
-        audit log.
-      </p>
-      {message && <div className="note">{message}</div>}
+      {message && (
+        <Alert color="green" variant="light" withCloseButton onClose={() => setMessage(undefined)}>
+          {message}
+        </Alert>
+      )}
       {actionError && <ErrorNote error={actionError} />}
       {error ? (
         <ErrorNote error={error} />
       ) : !data ? (
         <Loading />
       ) : data.incidents.length === 0 ? (
-        <Empty>No open incidents.</Empty>
+        <Empty title="No open incidents" />
       ) : (
-        data.incidents.map((i) => (
-          <article key={i.id} className="card">
-            <header className="finding-head">
-              <SeverityBadge severity={i.severity} />
-              <span className="badge">risk {i.risk_score}</span>
-              <span className="badge">{i.source}</span>
-              <span className="muted small">{when(i.created_at)}</span>
-            </header>
-            <h2>{i.title}</h2>
-            <p>{i.summary}</p>
-            <h3>Proposed response</h3>
-            <ul className="playbook">
-              {actions(i).map((a, n) => (
-                <li key={n}>
-                  <code>{a.action}</code> → {a.target}
-                </li>
-              ))}
-            </ul>
-            <div className="button-row">
-              <button className="btn btn-primary" onClick={() => decide(i, "approve")}>
-                Approve
-              </button>
-              <button className="btn" onClick={() => decide(i, "reject")}>
-                Reject
-              </button>
-            </div>
-          </article>
-        ))
+        <Stack gap="sm">
+          {data.incidents.map((i) => (
+            <Card key={i.id} withBorder padding="lg">
+              <Group gap="xs" mb="xs" wrap="wrap">
+                <SeverityBadge severity={i.severity} />
+                <Badge variant="outline" color="gray">
+                  risk {i.risk_score}
+                </Badge>
+                <Badge variant="outline" color="gray">
+                  {i.source}
+                </Badge>
+                <Text size="xs" c="dimmed">
+                  {when(i.created_at)}
+                </Text>
+              </Group>
+              <Title order={4}>{i.title}</Title>
+              <Text size="sm" mt={4}>
+                {i.summary}
+              </Text>
+              <Text size="sm" fw={600} mt="md" mb={4}>
+                Proposed response
+              </Text>
+              <List size="sm" spacing={4}>
+                {actions(i).map((a, n) => (
+                  <List.Item key={n}>
+                    <Code>{a.action}</Code> → {a.target}
+                  </List.Item>
+                ))}
+              </List>
+              <Group mt="md">
+                <Button leftSection={<IconCheck size={16} />} onClick={() => open(i, "approve")}>
+                  Approve
+                </Button>
+                <Button variant="default" leftSection={<IconX size={16} />} onClick={() => open(i, "reject")}>
+                  Reject
+                </Button>
+              </Group>
+            </Card>
+          ))}
+        </Stack>
       )}
+
+      <Modal
+        opened={!!pending}
+        onClose={() => setPending(undefined)}
+        centered
+        title={pending?.decision === "approve" ? "Approve this response playbook?" : "Reject this response playbook?"}
+      >
+        <Text size="sm" mb="sm">
+          {pending?.incident.title}
+        </Text>
+        {pending?.decision === "reject" && (
+          <Textarea
+            label="Reason"
+            description="Saved in the audit log."
+            value={reason}
+            onChange={(e) => setReason(e.currentTarget.value)}
+            autosize
+            minRows={2}
+            data-autofocus
+          />
+        )}
+        <Group justify="flex-end" mt="lg">
+          <Button variant="default" onClick={() => setPending(undefined)}>
+            Cancel
+          </Button>
+          <Button
+            color={pending?.decision === "reject" ? "red" : undefined}
+            loading={busy}
+            onClick={submit}
+          >
+            {pending?.decision === "approve" ? "Approve" : "Reject"}
+          </Button>
+        </Group>
+      </Modal>
     </>
   );
 }

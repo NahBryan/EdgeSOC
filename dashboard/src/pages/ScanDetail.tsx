@@ -1,55 +1,68 @@
+import { Accordion, Anchor, Badge, Button, Card, Code, Group, Stack, Text } from "@mantine/core";
+import { IconArrowLeft, IconRefresh } from "@tabler/icons-react";
 import { api } from "../api";
-import { ErrorNote, Loading, PageHeader, SeverityBadge, StatusBadge, useLoad, when } from "../ui";
+import { Empty, ErrorNote, Loading, PageHeader, SeverityBadge, StatusBadge, useLoad, when } from "../ui";
 
 export function ScanDetail({ id }: { id: string }) {
   const [data, error, reload] = useLoad(() => api.scan(id), [id]);
 
   return (
     <>
-      <p>
-        <a href="#/scans">← All scans</a>
-      </p>
+      <Anchor href="#/scans" size="sm">
+        <Group gap={4}>
+          <IconArrowLeft size={14} /> All scans
+        </Group>
+      </Anchor>
       {error ? (
         <ErrorNote error={error} />
       ) : !data ? (
         <Loading />
       ) : (
         <>
-          <PageHeader title={data.scan.repo}>
+          <PageHeader
+            title={data.scan.repo}
+            description={`Scanned ${when(data.scan.created_at)} by ${data.scan.created_by} · ${data.findings.length} findings`}
+          >
             <StatusBadge status={data.scan.status} />
-            <button className="btn" onClick={reload}>
+            <Button variant="default" leftSection={<IconRefresh size={16} />} onClick={reload}>
               Refresh
-            </button>
+            </Button>
           </PageHeader>
-          <p className="muted">
-            Scanned {when(data.scan.created_at)} by {data.scan.created_by} · {data.findings.length} findings
-          </p>
-          {data.findings.map((f) => (
-            <article key={f.id} className="card finding">
-              <header className="finding-head">
-                <SeverityBadge severity={f.severity} />
-                <code className="finding-loc">
-                  {f.file_path}:{f.start_line}
-                </code>
-                {f.cwe && f.cwe !== "none" && <span className="badge">{f.cwe}</span>}
-                <StatusBadge status={f.status} />
-              </header>
-              <p>{f.explanation ?? f.scanner_message}</p>
-              {f.fixed_snippet && (
-                <details>
-                  <summary>Proposed fix</summary>
-                  <pre>
-                    <code>{f.fixed_snippet}</code>
-                  </pre>
-                </details>
-              )}
-              <p className="muted small">
-                {f.agent ?? f.scanner} · rule {f.rule_id} · analysed by {f.analysed_by ?? "pending"}
-                {f.decided_by && ` · ${f.status} by ${f.decided_by}`}
-                {f.decision_reason && ` — “${f.decision_reason}”`}
-              </p>
-            </article>
-          ))}
+          {data.findings.length === 0 && <Empty title="No findings">The scanners found nothing to report.</Empty>}
+          <Stack gap="sm">
+            {data.findings.map((f) => (
+              <Card key={f.id} withBorder>
+                <Group gap="xs" mb="xs" wrap="wrap">
+                  <SeverityBadge severity={f.severity} />
+                  <Code>
+                    {f.file_path}:{f.start_line}
+                  </Code>
+                  {f.cwe && f.cwe !== "none" && (
+                    <Badge variant="outline" color="gray">
+                      {f.cwe}
+                    </Badge>
+                  )}
+                  <StatusBadge status={f.status} />
+                </Group>
+                <Text size="sm">{f.explanation ?? f.scanner_message}</Text>
+                {f.fixed_snippet && (
+                  <Accordion variant="contained" mt="sm">
+                    <Accordion.Item value="fix">
+                      <Accordion.Control>Proposed fix</Accordion.Control>
+                      <Accordion.Panel>
+                        <Code block>{f.fixed_snippet}</Code>
+                      </Accordion.Panel>
+                    </Accordion.Item>
+                  </Accordion>
+                )}
+                <Text size="xs" c="dimmed" mt="sm">
+                  {f.agent ?? f.scanner} · rule {f.rule_id} · analysed by {f.analysed_by ?? "pending"}
+                  {f.decided_by && ` · ${f.status} by ${f.decided_by}`}
+                  {f.decision_reason && ` — “${f.decision_reason}”`}
+                </Text>
+              </Card>
+            ))}
+          </Stack>
         </>
       )}
     </>

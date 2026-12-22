@@ -1,24 +1,32 @@
+import { Alert, Badge, Button, Card, Code, Group, Modal, Select, Table, Text, TextInput, Title } from "@mantine/core";
+import { IconKey, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useState, type FormEvent } from "react";
-import { api, type NewKey } from "../api";
-import { Empty, ErrorNote, Loading, PageHeader, useLoad, when } from "../ui";
+import { api, type ApiKey, type NewKey } from "../api";
+import { CopyField, Empty, ErrorNote, Loading, PageHeader, useLoad, when } from "../ui";
+
+const EXPIRY = [
+  { value: "30", label: "in 30 days" },
+  { value: "90", label: "in 90 days" },
+  { value: "365", label: "in 1 year" },
+  { value: "never", label: "never" },
+];
 
 export function Keys() {
   const [data, error, reload] = useLoad(() => api.keys());
   const [name, setName] = useState("");
-  const [expiry, setExpiry] = useState("90");
+  const [expiry, setExpiry] = useState<string | null>("90");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<Error>();
   const [created, setCreated] = useState<NewKey>();
-  const [copied, setCopied] = useState(false);
+  const [revoking, setRevoking] = useState<ApiKey>();
 
   async function create(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setActionError(undefined);
     try {
-      const k = await api.createKey(name.trim(), expiry === "never" ? null : Number(expiry));
-      setCreated(k);
-      setCopied(false);
+      const days = !expiry || expiry === "never" ? null : Number(expiry);
+      setCreated(await api.createKey(name.trim(), days));
       setName("");
       reload();
     } catch (err) {
@@ -28,121 +36,147 @@ export function Keys() {
     }
   }
 
-  async function revoke(id: string, keyName: string) {
-    if (!confirm(`Revoke “${keyName}”? Anything using it (VS Code, scripts) stops working immediately.`)) return;
+  async function confirmRevoke() {
+    if (!revoking) return;
     setActionError(undefined);
     try {
-      await api.revokeKey(id);
+      await api.revokeKey(revoking.id);
       reload();
     } catch (err) {
       setActionError(err as Error);
+    } finally {
+      setRevoking(undefined);
     }
-  }
-
-  async function copy() {
-    if (!created) return;
-    await navigator.clipboard.writeText(created.key);
-    setCopied(true);
   }
 
   return (
     <>
-      <PageHeader title="API keys" />
-      <p className="lede">
-        API keys let the EdgeSOC VS Code extension and your scripts call EdgeSOC as you. Treat them like passwords.
-      </p>
+      <PageHeader
+        title="API keys"
+        description="API keys let the EdgeSOC VS Code extension and your scripts call EdgeSOC as you. Treat them like passwords."
+      />
 
       {created && (
-        <section className="card card-highlight" aria-live="polite">
-          <h2>Copy your new key now</h2>
-          <p>This is the only time it is shown. If you lose it, revoke it and create another.</p>
-          <div className="key-reveal">
-            <code>{created.key}</code>
-            <button className="btn btn-primary" onClick={copy}>
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-          <p className="muted small">
-            In VS Code run <strong>EdgeSOC: Set API Key</strong> and paste it.
-          </p>
-          <button className="btn btn-link" onClick={() => setCreated(undefined)}>
-            I've saved it
-          </button>
-        </section>
+        <Alert color="green" variant="light" title="Copy your new key now" icon={<IconKey size={18} />} aria-live="polite">
+          <Text size="sm" mb="sm">
+            This is the only time it is shown. If you lose it, revoke it and create another.
+          </Text>
+          <CopyField value={created.key} />
+          <Group justify="space-between" mt="sm">
+            <Text size="sm" c="dimmed">
+              In VS Code run <b>EdgeSOC: Set API Key</b> and paste it.
+            </Text>
+            <Button variant="subtle" size="xs" onClick={() => setCreated(undefined)}>
+              I've saved it
+            </Button>
+          </Group>
+        </Alert>
       )}
 
-      <section className="card">
-        <h2>Create a key</h2>
-        <form className="form-row" onSubmit={create}>
-          <label>
-            Name
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+      <Card withBorder>
+        <Title order={4} mb="sm">
+          Create a key
+        </Title>
+        <form onSubmit={create}>
+          <Group align="flex-end" wrap="wrap">
+            <TextInput
+              label="Name"
               placeholder="e.g. Work laptop – VS Code"
+              value={name}
+              onChange={(e) => setName(e.currentTarget.value)}
               maxLength={60}
               required
+              miw={260}
+              style={{ flex: 1 }}
             />
-          </label>
-          <label>
-            Expires
-            <select value={expiry} onChange={(e) => setExpiry(e.target.value)}>
-              <option value="30">in 30 days</option>
-              <option value="90">in 90 days</option>
-              <option value="365">in 1 year</option>
-              <option value="never">never</option>
-            </select>
-          </label>
-          <button className="btn btn-primary" disabled={busy || !name.trim()}>
-            {busy ? "Creating…" : "Create key"}
-          </button>
+            <Select label="Expires" data={EXPIRY} value={expiry} onChange={setExpiry} allowDeselect={false} w={160} />
+            <Button type="submit" loading={busy} disabled={!name.trim()} leftSection={<IconPlus size={16} />}>
+              Create key
+            </Button>
+          </Group>
         </form>
-        {actionError && <ErrorNote error={actionError} />}
-      </section>
+        {actionError && (
+          <div style={{ marginTop: 12 }}>
+            <ErrorNote error={actionError} />
+          </div>
+        )}
+      </Card>
 
-      <section className="card">
-        <h2>Your keys</h2>
+      <Card withBorder>
+        <Title order={4} mb="sm">
+          Your keys
+        </Title>
         {error ? (
           <ErrorNote error={error} />
         ) : !data ? (
           <Loading />
         ) : data.keys.length === 0 ? (
-          <Empty>No keys yet. Create one above to connect VS Code.</Empty>
+          <Empty title="No keys yet">Create one above to connect VS Code.</Empty>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Key</th>
-                <th>Created</th>
-                <th>Last used</th>
-                <th>Expires</th>
-                <th aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {data.keys.map((k) => (
-                <tr key={k.id} className={k.revoked_at ? "row-dim" : undefined}>
-                  <td>{k.name}</td>
-                  <td>
-                    <code>{k.prefix}…</code>
-                  </td>
-                  <td>{when(k.created_at)}</td>
-                  <td>{k.last_used_at ? when(k.last_used_at) : <span className="muted">never</span>}</td>
-                  <td>{k.revoked_at ? <span className="badge status-rejected">revoked</span> : k.expires_at ? when(k.expires_at) : "never"}</td>
-                  <td className="actions">
-                    {!k.revoked_at && (
-                      <button className="btn btn-danger" onClick={() => revoke(k.id, k.name)}>
-                        Revoke
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table.ScrollContainer minWidth={640}>
+            <Table highlightOnHover verticalSpacing="sm">
+              <Table.Thead>
+                <Table.Tr>
+                  <Table.Th>Name</Table.Th>
+                  <Table.Th>Key</Table.Th>
+                  <Table.Th>Created</Table.Th>
+                  <Table.Th>Last used</Table.Th>
+                  <Table.Th>Expires</Table.Th>
+                  <Table.Th aria-label="Actions" />
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {data.keys.map((k) => (
+                  <Table.Tr key={k.id} opacity={k.revoked_at ? 0.55 : 1}>
+                    <Table.Td>{k.name}</Table.Td>
+                    <Table.Td>
+                      <Code>{k.prefix}…</Code>
+                    </Table.Td>
+                    <Table.Td>{when(k.created_at)}</Table.Td>
+                    <Table.Td>{k.last_used_at ? when(k.last_used_at) : <Text c="dimmed" size="sm">never</Text>}</Table.Td>
+                    <Table.Td>
+                      {k.revoked_at ? (
+                        <Badge color="red" variant="light">
+                          revoked
+                        </Badge>
+                      ) : k.expires_at ? (
+                        when(k.expires_at)
+                      ) : (
+                        "never"
+                      )}
+                    </Table.Td>
+                    <Table.Td ta="right">
+                      {!k.revoked_at && (
+                        <Button
+                          color="red"
+                          variant="subtle"
+                          size="xs"
+                          leftSection={<IconTrash size={14} />}
+                          onClick={() => setRevoking(k)}
+                        >
+                          Revoke
+                        </Button>
+                      )}
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
         )}
-      </section>
+      </Card>
+
+      <Modal opened={!!revoking} onClose={() => setRevoking(undefined)} title={`Revoke “${revoking?.name ?? ""}”?`} centered>
+        <Text size="sm">Anything using this key (VS Code, scripts) stops working immediately. This can't be undone.</Text>
+        <Group justify="flex-end" mt="lg">
+          <Button variant="default" onClick={() => setRevoking(undefined)}>
+            Cancel
+          </Button>
+          <Button color="red" onClick={confirmRevoke}>
+            Revoke key
+          </Button>
+        </Group>
+      </Modal>
     </>
   );
 }
