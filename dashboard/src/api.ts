@@ -131,6 +131,7 @@ export const api = {
   users: () => call<{ users: UserRow[] }>("GET", "/v1/users"),
   setRole: (email: string, role: Role) =>
     call<{ ok: boolean }>("PATCH", `/v1/users/${encodeURIComponent(email)}`, { role }),
+  seedKnowledge: () => call<{ ok: boolean; entries: number }>("POST", "/v1/knowledge/seed"),
 };
 
 /** Cloudflare Access sign-out: clears the Access session, then shows Access's logged-out page. */

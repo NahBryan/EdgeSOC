@@ -11,6 +11,21 @@ const ROLES: { value: Role; label: string }[] = [
 export function Users({ me }: { me: Me }) {
   const [data, error, reload] = useLoad(() => api.users());
   const [actionError, setActionError] = useState<Error>();
+  const [seeding, setSeeding] = useState(false);
+  const [seeded, setSeeded] = useState<number>();
+
+  async function seed() {
+    setActionError(undefined);
+    setSeeding(true);
+    try {
+      const res = await api.seedKnowledge();
+      setSeeded(res.entries);
+    } catch (err) {
+      setActionError(err as Error);
+    } finally {
+      setSeeding(false);
+    }
+  }
 
   async function change(email: string, role: Role) {
     setActionError(undefined);
@@ -75,6 +90,17 @@ export function Users({ me }: { me: Me }) {
             </tbody>
           </table>
         )}
+      </section>
+      <section className="card">
+        <h2>Knowledge base</h2>
+        <p>
+          The agents look up CWE, OWASP and MITRE ATT&amp;CK references in Vectorize. Load the starter entries once
+          after deploying; running it again just refreshes them.
+        </p>
+        <button type="button" onClick={seed} disabled={seeding}>
+          {seeding ? "Seeding…" : "Seed knowledge base"}
+        </button>
+        {seeded !== undefined && <p role="status">Loaded {seeded} reference entries into Vectorize.</p>}
       </section>
     </>
   );
