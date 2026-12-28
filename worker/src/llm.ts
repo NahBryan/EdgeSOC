@@ -5,19 +5,34 @@ import SYSTEM_PROMPT from "./prompts/system.txt";
 import { Severity, type FindingRow } from "./types";
 
 /**
- * All Claude calls go through Cloudflare AI Gateway (caching, rate limits, cost analytics, logs).
- * The API key is a Workers Secret; the VS Code extension never sees it.
+ * All Claude calls go through Cloudflare AI Gateway (caching, rate limits, cost analytics, logs), using the Worker's
+ * AI binding. Cloudflare authenticates binding requests itself, so the gateway can require authentication without us
+ * storing a gateway token. ANTHROPIC_API_KEY is a Workers Secret; the VS Code extension never sees it.
  */
 export function claudeClient(env: Env): Anthropic {
   return new Anthropic({
     apiKey: env.ANTHROPIC_API_KEY,
-    baseURL: `https://gateway.ai.cloudflare.com/v1/${env.CF_ACCOUNT_ID}/${env.AI_GATEWAY_ID}/anthropic`,
-    // Needed when the gateway has "Authenticated Gateway" turned on (the default for new gateways).
-    defaultHeaders: env.AI_GATEWAY_TOKEN ? { "cf-aig-authorization": `Bearer ${env.AI_GATEWAY_TOKEN}` } : undefined,
-    maxRetries: 2,
+    maxRetries: 1, // each attempt counts towards the per-invocation request limit (see BATCH_SIZE)
+    fetch: async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const headers = Object.fromEntries(new Headers(init?.headers));
+      delete headers["content-length"];
+      // The SDK sends the key as a bearer token, which the gateway doesn't recognise as the provider key: it then
+      // tries to bill Cloudflare credits instead (402). It does recognise x-api-key.
+      delete headers.authorization;
+      headers["x-api-key"] = env.ANTHROPIC_API_KEY;
+      return env.AI.gateway(env.AI_GATEWAY_ID).run(
+        {
+          provider: "anthropic",
+          endpoint: url.pathname.slice(1) + url.search,
+          headers,
+          query: JSON.parse(String(init?.body)),
+        },
+        { signal: init?.signal ?? undefined },
+      );
+    },
   });
 }
-
 
 const Triage = z.object({
   severity: Severity,
@@ -122,9 +137,11 @@ export async function fallbackSummary(env: Env, f: FindingRow): Promise<string> 
         max_tokens: 200,
       } as never,
       { gateway: { id: env.AI_GATEWAY_ID } },
-    )) as { response?: string };
-    return out.response ?? f.scanner_message;
-  } catch {
+    )) as { response?: string; choices?: { message?: { content?: string } }[] };
+    // Older Workers AI models answer with `response`, newer ones in the OpenAI format.
+    return out.response || out.choices?.[0]?.message?.content || f.scanner_message;
+  } catch (e) {
+    console.warn(JSON.stringify({ msg: "fallback summary failed", finding: f.id, error: String(e) }));
     return f.scanner_message;
   }
 }

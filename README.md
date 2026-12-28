@@ -41,7 +41,6 @@ npx wrangler d1 create edgesoc                 # paste database_id into wrangler
 npx wrangler vectorize create edgesoc-knowledge --dimensions=768 --metric=cosine
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put AUDIT_HMAC_KEY
-npx wrangler secret put AI_GATEWAY_TOKEN      # only if the AI Gateway is authenticated
 npx wrangler d1 migrations apply edgesoc --remote
 npm run deploy
 ```

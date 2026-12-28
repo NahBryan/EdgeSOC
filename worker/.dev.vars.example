@@ -2,6 +2,4 @@
 # The keys here also define the secret types (npm run types).
 ANTHROPIC_API_KEY=
 AUDIT_HMAC_KEY=
-# Only if your AI Gateway has "Authenticated Gateway" on: a token from the gateway's settings
-AI_GATEWAY_TOKEN=
 DEV_AUTH_BYPASS=true

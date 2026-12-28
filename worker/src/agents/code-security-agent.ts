@@ -9,6 +9,12 @@ interface AgentState {
   lastScanId: string | null;
 }
 
+/**
+ * Findings handled per Worker invocation. Cloudflare caps outgoing requests per invocation (50 on the Free plan),
+ * and one finding can need up to 7 (triage and deep analysis with a retry each, embedding, Vectorize, fallback).
+ */
+const BATCH_SIZE = 5;
+
 const ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 } as const;
 
 /**
@@ -25,18 +31,40 @@ export class CodeSecurityAgent extends Agent<Env, AgentState> {
     await this.schedule(0, "runScan", { scanId });
   }
 
+  /** Handles one batch, then schedules the next one as a fresh invocation until nothing is pending. */
   async runScan({ scanId }: { scanId: string }): Promise<void> {
+    try {
+      const more = await this.runBatch(scanId);
+      if (more) await this.schedule(1, "runScan", { scanId });
+      else await this.finishScan(scanId);
+    } catch (e) {
+      console.error(JSON.stringify({ msg: "scan failed", scanId, error: String(e) }));
+      await this.env.DB.prepare("UPDATE scans SET status = 'failed' WHERE id = ?").bind(scanId).run();
+      await broadcast(this.env, scanId, { type: "scan.status", scanId, status: "failed" });
+    }
+  }
+
+  /** Returns true when findings are still pending after this batch. */
+  private async runBatch(scanId: string): Promise<boolean> {
     const env = this.env;
-    await env.DB.prepare("UPDATE scans SET status = 'analysing' WHERE id = ?").bind(scanId).run();
-    await broadcast(env, scanId, { type: "scan.status", scanId, status: "analysing" });
-
-    const { results: findings } = await env.DB.prepare(
-      "SELECT * FROM findings WHERE scan_id = ? AND status = 'pending'",
-    )
+    const started = await env.DB.prepare("UPDATE scans SET status = 'analysing' WHERE id = ? AND status = 'queued'")
       .bind(scanId)
-      .all<FindingRow>();
+      .run();
+    if (started.meta.changes) await broadcast(env, scanId, { type: "scan.status", scanId, status: "analysing" });
 
-    // Step 1: triage every finding in parallel with the cheap model (swarm of specialist roles).
+    // Worst first (by the scanner's own rating), so the daily deep-analysis budget goes to what matters most.
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM findings WHERE scan_id = ? AND status = 'pending'
+       ORDER BY CASE lower(scanner_severity)
+         WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'error' THEN 1
+         WHEN 'medium' THEN 2 WHEN 'warning' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, id
+       LIMIT ?`,
+    )
+      .bind(scanId, BATCH_SIZE + 1)
+      .all<FindingRow>();
+    const findings = results.slice(0, BATCH_SIZE);
+
+    // Step 1: triage the batch in parallel with the cheap model (swarm of specialist roles).
     const triaged = await Promise.all(
       findings.map(async (f) => {
         try {
@@ -70,8 +98,16 @@ export class CodeSecurityAgent extends Agent<Env, AgentState> {
       }
     }
 
+    return results.length > BATCH_SIZE;
+  }
+
+  private async finishScan(scanId: string): Promise<void> {
+    const env = this.env;
     await env.DB.prepare("UPDATE scans SET status = 'done' WHERE id = ?").bind(scanId).run();
-    await appendAudit(env, "code-security-agent", "scan.analysed", scanId, { findings: findings.length });
+    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM findings WHERE scan_id = ?")
+      .bind(scanId)
+      .first<{ n: number }>();
+    await appendAudit(env, "code-security-agent", "scan.analysed", scanId, { findings: total?.n ?? 0 });
     await broadcast(env, scanId, { type: "scan.status", scanId, status: "done" });
     this.setState({ scansProcessed: this.state.scansProcessed + 1, lastScanId: scanId });
   }

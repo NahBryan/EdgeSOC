@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import * as path from "node:path";
-import { redact } from "../../worker/src/redact";
+import { redact, redactFlaggedSecret } from "../../worker/src/redact";
 import type { IncomingFinding, Scanner } from "../../worker/src/types";
 
 /**
@@ -105,7 +105,7 @@ async function gitleaks(root: string): Promise<IncomingFinding[] | ExecResult> {
       filePath: rel(root, x.File),
       startLine: x.StartLine,
       endLine: x.EndLine,
-      snippet: await snippet(root, x.File, x.StartLine, x.EndLine),
+      snippet: redactFlaggedSecret(await snippet(root, x.File, x.StartLine, x.EndLine)),
       message: x.Description,
       severity: "high",
     })),

@@ -39,6 +39,9 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CodeSecurityAgent", "IncidentRoom"] }],
 
+  // Restarts scans that got stuck in the queue
+  "triggers": { "crons": ["*/10 * * * *"] },
+
   // Cloudflare Rate Limiting binding (per signed-in user)
   "ratelimits": [
     { "name": "API_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
@@ -54,9 +57,9 @@
     "DEEP_MODEL": "claude-opus-5-5",
     "DAILY_DEEP_ANALYSES": "15",
     "EMBEDDING_MODEL": "@cf/baai/bge-base-en-v1.5",
-    "FALLBACK_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "FALLBACK_MODEL": "@cf/ibm-granite/granite-4.0-h-micro",
     "ADMIN_EMAILS": "iambryanmike@gmail.com",
     "DEV_AUTH_BYPASS": "false"
   }
-  // Secrets (never in this file): ANTHROPIC_API_KEY, AUDIT_HMAC_KEY, AI_GATEWAY_TOKEN (if the gateway is authenticated) (`npx wrangler secret put <NAME>`)
+  // Secrets (never in this file): ANTHROPIC_API_KEY, AUDIT_HMAC_KEY (`npx wrangler secret put <NAME>`)
 }

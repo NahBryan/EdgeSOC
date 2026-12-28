@@ -4,7 +4,7 @@ import { appendAudit, verifyAudit } from "./audit";
 import { API_KEY_PREFIX, AuthError, authenticate, requireInteractive, requireRole, sha256Hex } from "./auth";
 import { broadcast } from "./incident-room";
 import { KNOWLEDGE_SEED } from "./knowledge";
-import { redact } from "./redact";
+import { redact, redactFlaggedSecret } from "./redact";
 import { putEvidence } from "./storage";
 import {
   CreateKeyBody,
@@ -24,6 +24,20 @@ const json = (data: unknown, status = 200) =>
 const id = (prefix: string) => `${prefix}_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
 
 export default {
+  /** Cron: restart recent scans that were stored but never picked up by their agent. */
+  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
+    const { results } = await env.DB.prepare(
+      `SELECT id, repo FROM scans WHERE status = 'queued'
+         AND created_at < datetime('now', '-10 minutes') AND created_at > datetime('now', '-1 day')
+       ORDER BY created_at LIMIT 5`,
+    ).all<{ id: string; repo: string }>();
+    for (const scan of results) {
+      console.log(JSON.stringify({ msg: "restarting stuck scan", scanId: scan.id }));
+      const agent = await getAgentByName(env.CODE_AGENT, `repo:${scan.repo}`);
+      await agent.analyseScan(scan.id);
+    }
+  },
+
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const started = Date.now();
     const url = new URL(request.url);
@@ -151,8 +165,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
     requireRole(user, "developer");
     const body = CreateScanBody.parse(await request.json());
     const scanId = id("scan");
+    // Second redaction pass before anything is stored (the extension redacts first).
+    for (const f of body.findings) {
+      f.snippet = f.scanner === "gitleaks" ? redactFlaggedSecret(f.snippet) : redact(f.snippet);
+      f.message = redact(f.message);
+    }
 
-    // Keep the raw upload as evidence in R2.
+    // Keep the redacted upload as evidence in R2.
     const sarifKey = await putEvidence(env, `scans/${scanId}.json`, JSON.stringify(body));
 
     const stmts = [
@@ -171,8 +190,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
           f.filePath,
           f.startLine,
           f.endLine,
-          redact(f.snippet),
-          redact(f.message),
+          f.snippet,
+          f.message,
           f.severity,
         ),
       ),
@@ -204,8 +223,13 @@ async function route(request: Request, env: Env, ctx: ExecutionContext, url: URL
   if (resource === "findings" && resId && action === "decision" && method === "POST") {
     requireRole(user, "developer");
     const body = DecisionBody.parse(await request.json());
-    const f = await env.DB.prepare("SELECT * FROM findings WHERE id = ?").bind(resId).first<FindingRow>();
-    if (!f) return json({ error: "not found" }, 404);
+    const f = await env.DB.prepare(
+      "SELECT f.*, s.created_by FROM findings f JOIN scans s ON s.id = f.scan_id WHERE f.id = ?",
+    )
+      .bind(resId)
+      .first<FindingRow & { created_by: string }>();
+    // Developers only decide on findings from their own scans.
+    if (!f || (user.role === "developer" && f.created_by !== user.email)) return json({ error: "not found" }, 404);
     if (f.status !== "analysed") return json({ error: `finding is ${f.status}` }, 409);
 
     const status = body.decision === "approve" ? "approved" : "rejected";

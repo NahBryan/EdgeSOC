@@ -5,3 +5,8 @@ useDefault = true
 [[allowlists]]
 description = "Fake credentials used to test the redaction code"
 paths = ['''worker/test/.*''']
+
+[[allowlists]]
+description = "Cloudflare Access application AUD tag: a public identifier (it is in the login URL), not a secret"
+regexTarget = "line"
+regexes = ['''"ACCESS_AUD": "[0-9a-f]{64}"''']
