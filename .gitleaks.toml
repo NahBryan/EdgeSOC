@@ -10,3 +10,8 @@ paths = ['''worker/test/.*''']
 description = "Cloudflare Access application AUD tag: a public identifier (it is in the login URL), not a secret"
 regexTarget = "line"
 regexes = ['''"ACCESS_AUD": "[0-9a-f]{64}"''']
+
+[[allowlists]]
+description = "Made-up AWS key (the alphabet in order) used as a fixture in extension/test/scanners.test.ts"
+regexTarget = "match"
+regexes = ['''AKIAAB[C]DEFGHIJKLMNOP''']
