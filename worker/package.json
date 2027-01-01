@@ -12,14 +12,14 @@
     "types:check": "wrangler types --env-file .dev.vars.example --strict-vars=false --check"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
-    "agents": "^0.36.3",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "agents": "^0.38.1",
     "jose": "^6.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   }
 }
